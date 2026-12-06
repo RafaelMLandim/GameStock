@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Account } from '../api';
 import { useGame } from '../GameContext';
+import { isValidName, MATRICULA_OK } from '../game';
 import { plain } from './games/util';
 import { Empty } from './shared';
 
@@ -16,9 +17,11 @@ export function parseRoster(text: string): { matricula: string; name: string }[]
   for (const raw of text.split(/\r?\n/)) {
     const cells = raw.split(/\t|;|,/).map((c) => c.trim().replace(/^"|"$/g, ''));
     const matricula = (cells[0] ?? '').replace(/\s+/g, '').toLowerCase();
-    if (!/^[a-z0-9._-]{1,30}$/.test(matricula) || !/\d/.test(matricula) || seen.has(matricula)) continue;
+    const name = cells.slice(1).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 80);
+    // Sem nome (ou com número no nome) não entra: o nome vem só da gestão. Pula também a linha de título.
+    if (!MATRICULA_OK.test(matricula) || matricula === 'matricula' || !isValidName(name) || seen.has(matricula)) continue;
     seen.add(matricula);
-    out.push({ matricula, name: cells.slice(1).filter(Boolean).join(' ').slice(0, 80) });
+    out.push({ matricula, name });
   }
   return out;
 }
@@ -29,6 +32,8 @@ export default function Accounts() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
+  /** Janela de cadastro aberta: 'new' para alguém novo, ou a pessoa que está sendo corrigida. */
+  const [editing, setEditing] = useState<'new' | Account | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [notice, setNotice] = useState('');
@@ -68,12 +73,29 @@ export default function Accounts() {
         <span className="muted">
           {listed} matrícula(s) na lista · {registered} já se cadastraram
         </span>
-        <button className="btn primary" onClick={() => setImporting(true)}>
-          📥 Importar planilha
-        </button>
+        <div className="actions">
+          <button className="btn primary" onClick={() => setEditing('new')}>
+            ➕ Novo colaborador
+          </button>
+          <button className="btn" onClick={() => setImporting(true)}>
+            📥 Importar planilha
+          </button>
+        </div>
       </div>
       {error && <p className="error">{error}</p>}
       {notice && <p className="ok">{notice}</p>}
+      {editing && (
+        <PersonForm
+          initial={editing === 'new' ? undefined : editing}
+          taken={(m) => accounts.some((a) => a.matricula === m && (editing === 'new' || a.matricula !== editing.matricula))}
+          onClose={() => setEditing(null)}
+          onDone={async (msg) => {
+            setNotice(msg);
+            setEditing(null);
+            await load();
+          }}
+        />
+      )}
       {importing && (
         <ImportRoster
           onClose={() => setImporting(false)}
@@ -127,6 +149,9 @@ export default function Accounts() {
                   </p>
                 )}
                 <div className="actions">
+                  <button className="btn small" onClick={() => setEditing(a)}>
+                    ✏️ Editar
+                  </button>
                   {a.user && (
                     <button
                       className="btn small"
@@ -186,6 +211,102 @@ export default function Accounts() {
   );
 }
 
+const normalizeMatricula = (m: string) => m.replace(/\s+/g, '').toLowerCase();
+
+/** Janela de cadastrar (sem initial) ou corrigir (com initial) uma pessoa: matrícula e nome em campos separados. */
+function PersonForm({
+  initial,
+  taken,
+  onClose,
+  onDone,
+}: {
+  initial?: Account;
+  taken: (matricula: string) => boolean;
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const [matricula, setMatricula] = useState(initial?.matricula ?? '');
+  const [name, setName] = useState(initial?.name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const m = normalizeMatricula(matricula);
+  const n = name.trim().replace(/\s+/g, ' ');
+  const problem =
+    m && !MATRICULA_OK.test(m)
+      ? 'A matrícula só pode ter letras e números (sem acento), ponto, hífen ou sublinhado.'
+      : m && taken(m)
+        ? 'Essa matrícula já está na lista.'
+        : n && !isValidName(n)
+          ? 'O nome só pode ter letras, sem números.'
+          : '';
+  const unchanged = !!initial && m === initial.matricula && n === initial.name;
+  const title = initial ? 'Editar colaborador' : 'Novo colaborador';
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal item-modal" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <span className="mission-icon">{initial ? '✏️' : '➕'}</span>
+          <div>
+            <h2>{title}</h2>
+          </div>
+          <button type="button" className="btn small modal-close" onClick={onClose} aria-label="Fechar">
+            ✖
+          </button>
+        </div>
+        <p className="muted">
+          {!initial
+            ? 'Depois de cadastrado, a pessoa entra em "Primeiro acesso" com a matrícula e cria a própria senha. O nome não pode ser trocado por ela.'
+            : initial.user
+              ? 'Essa pessoa já tem conta. Se mudar a matrícula, ela passa a entrar com a matrícula nova (a senha continua a mesma).'
+              : 'Corrija a matrícula ou o nome antes de a pessoa fazer o primeiro acesso.'}
+        </p>
+        <form
+          className="form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!m || !n || problem || unchanged) return;
+            setBusy(true);
+            setError('');
+            try {
+              if (initial) {
+                await api.editAccount(initial.matricula, { matricula: m, name: n });
+                onDone(`Dados de ${n} (matrícula ${m}) atualizados.`);
+              } else {
+                const r = await api.importRoster([{ matricula: m, name: n }]);
+                if (!r.added) throw new Error('Não foi possível cadastrar. Confira a matrícula e o nome.');
+                onDone(`${n} (matrícula ${m}) foi cadastrado(a).`);
+              }
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Erro inesperado.');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Matrícula
+            <input value={matricula} onChange={(e) => setMatricula(e.target.value)} autoCapitalize="none" autoCorrect="off" placeholder="ex.: 123456 ou ana.souza" autoFocus />
+          </label>
+          <label>
+            Nome completo
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" placeholder="ex.: Ana Souza" maxLength={80} />
+          </label>
+          {(problem || error) && <p className="error">{problem || error}</p>}
+          <div className="actions">
+            <button className="btn primary" disabled={busy || !m || !n || !!problem || unchanged}>
+              {initial ? '💾 Salvar' : '✅ Cadastrar'}
+            </button>
+            <button type="button" className="btn" onClick={onClose}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 /** Janela de importar: colar as colunas Matrícula e Nome do Excel, ou escolher um arquivo CSV. */
 function ImportRoster({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
   const [text, setText] = useState('');
@@ -216,11 +337,11 @@ function ImportRoster({ onClose, onDone }: { onClose: () => void; onDone: (msg: 
         {text.trim() && (
           <div className="item-suggest">
             <p>
-              <b>{rows.length}</b> pessoa(s) encontrada(s){rows.some((r) => !r.name) ? ', algumas sem nome (elas digitam o nome no cadastro)' : ''}.
+              <b>{rows.length}</b> pessoa(s) encontrada(s). Linhas sem nome ou com número no nome ficam de fora.
             </p>
             {rows.slice(0, 3).map((r) => (
               <p key={r.matricula} className="muted">
-                {r.matricula} · {r.name || 'sem nome'}
+                {r.matricula} · {r.name}
               </p>
             ))}
             <p className="muted">⚠️ Se as matrículas começam com zero, confira se o Excel não tirou os zeros (formate a coluna como Texto antes de copiar).</p>

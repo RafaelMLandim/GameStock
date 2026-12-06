@@ -2,8 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { makeLook } from '../../avatar';
 import { useGame } from '../../GameContext';
 import AvatarFigure from '../AvatarFigure';
+import GameIcon from '../GameIcon';
 import { sfx } from '../../sound';
 import { random, type GameProps } from './util';
+
+/** A mensagem da rodada começa com um emoji; o 🔫 vira o mesmo revólver desenhado do ícone do jogo. */
+function roundMessage(text: string) {
+  const [icon, ...rest] = text.split(' ');
+  return (
+    <>
+      <GameIcon icon={icon} /> {rest.join(' ')}
+    </>
+  );
+}
 
 const BANDIT = makeLook({
   hat: 'cowboy',
@@ -205,7 +216,7 @@ export default function Duelo({ game, onFinish }: GameProps<'duelo'>) {
           {phase === 'ready' && <span>Clique em “Pronto” e espere o sino…</span>}
           {phase === 'wait' && <span className="duel-wait">✋ Mão no coldre…</span>}
           {phase === 'fire' && <span className="duel-fire">🔔 FOGO! CLIQUE!</span>}
-          {phase === 'round' && <span>{message}</span>}
+          {phase === 'round' && <span>{roundMessage(message)}</span>}
         </div>
         <div className={`duel-fighter bandit${shooter === 'hero' ? ' down' : ''}`}>
           <AvatarFigure look={BANDIT} size={90} pose={shooter === 'bandit' ? 'shoot' : undefined} />
