@@ -3,7 +3,7 @@ import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BADGE_TYPES, initialState } from '../src/data.js';
-import { normalizeState, noticeMissions, reducer, uid, type Action } from '../src/game.js';
+import { isValidName, MATRICULA_OK, normalizeState, noticeMissions, reducer, uid, type Action } from '../src/game.js';
 import webpush from 'web-push';
 import type { GameState, Role, User } from '../src/types';
 import { fileStore, postgresStore, type Snapshot } from './store.js';
@@ -113,7 +113,13 @@ function authorize(db: Db, user: StoredUser, action: Action): Action | string {
   if (action.type === 'ADD_PLAYER') {
     if (user.role === 'admin') return 'A gestão não cria personagem.';
     if (db.game.players.some((p) => p.userId === user.id)) return 'Você já tem um personagem.';
-    return { ...action, userId: user.id };
+    // O nome real é o da conta (veio da gestão); a pessoa só escolhe o codinome.
+    return { ...action, player: { ...action.player, realName: user.realName }, userId: user.id };
+  }
+  // Ninguém troca o nome real pelo personagem: ele é sempre o da conta.
+  if (action.type === 'UPDATE_PLAYER' && action.changes.realName !== undefined) {
+    const { realName: _ignored, ...changes } = action.changes;
+    action = { ...action, changes };
   }
   // Quem da gestão aprovou ou recusou o pedido fica registrado.
   if (user.role === 'admin') return action.type === 'RESOLVE_ORDER' ? { ...action, by: user.realName } : action;
@@ -222,6 +228,7 @@ app.post(
     const entry = s.data.roster[matricula];
     if (!entry) return fail(404, 'Matrícula não encontrada. Confira o número ou fale com a gestão.');
     if (s.data.users.some((u) => u.username === matricula)) return fail(409, 'Essa matrícula já tem cadastro. Entre com sua senha ou use "Esqueci a senha".');
+    if (!entry.name.trim()) return fail(400, 'Sua matrícula está sem nome na lista. Fale com a gestão.');
     return { body: { name: entry.name } };
   }),
 );
@@ -236,7 +243,8 @@ app.post(
     if (db.users.length === 0) {
       const username = matriculaOf(req.body?.username);
       const realName = String(req.body?.realName ?? '').trim();
-      if (!/^[a-z0-9._-]{3,30}$/.test(username) || !realName) return fail(400, 'Informe um usuário (3 a 30 letras ou números) e seu nome.');
+      if (!/^[a-z0-9._-]{3,30}$/.test(username)) return fail(400, 'Informe um usuário (3 a 30 letras ou números).');
+      if (!isValidName(realName)) return fail(400, 'Informe seu nome só com letras, sem números.');
       const salt = randomBytes(16).toString('hex');
       const user: StoredUser = { id: uid(), username, realName, role: 'admin', salt, passwordHash: hashPassword(password, salt), createdAt: Date.now() };
       db.users.push(user);
@@ -249,8 +257,9 @@ app.post(
     const entry = db.roster[matricula];
     if (!entry) return fail(404, 'Matrícula não encontrada. Confira o número ou fale com a gestão.');
     if (db.users.some((u) => u.username === matricula)) return fail(409, 'Essa matrícula já tem cadastro. Entre com sua senha ou use "Esqueci a senha".');
-    const realName = entry.name || String(req.body?.realName ?? '').trim();
-    if (!realName) return fail(400, 'Informe seu nome.');
+    // O nome vem só da gestão: quem se cadastra não escolhe o próprio nome.
+    const realName = entry.name.trim();
+    if (!realName) return fail(400, 'Sua matrícula está sem nome na lista. Fale com a gestão.');
     const salt = randomBytes(16).toString('hex');
     db.users.push({ id: uid(), username: matricula, realName, role: 'player', salt, passwordHash: hashPassword(password, salt), createdAt: Date.now() });
     saveDb(s);
@@ -347,7 +356,8 @@ app.post(
       for (const e of entries.slice(0, 5000)) {
         const matricula = matriculaOf(e?.matricula);
         const name = String(e?.name ?? '').trim().slice(0, 80);
-        if (!/^[a-z0-9._-]{1,30}$/.test(matricula)) continue;
+        // Matrícula e nome são obrigatórios: o nome da pessoa vem sempre daqui e não pode ter números.
+        if (!MATRICULA_OK.test(matricula) || !isValidName(name)) continue;
         if (roster[matricula]) {
           if (name && roster[matricula].name !== name) {
             roster[matricula].name = name;
@@ -372,6 +382,38 @@ app.delete(
       const matricula = matriculaOf(req.params.matricula);
       if (s.data.users.some((u) => u.username === matricula)) return fail(409, 'Essa matrícula já tem cadastro.');
       delete s.data.roster[matricula];
+      saveDb(s);
+      return { body: { ok: true } };
+    }, true),
+  ),
+);
+
+// Corrige matrícula e/ou nome de alguém (na lista, na conta de login e no personagem).
+app.put(
+  '/api/roster/:matricula',
+  writing(
+    signedIn((s, req) => {
+      const db = s.data;
+      const old = matriculaOf(req.params.matricula);
+      const next = matriculaOf(req.body?.matricula);
+      const name = String(req.body?.name ?? '').trim().replace(/\s+/g, ' ');
+      if (!MATRICULA_OK.test(next)) return fail(400, 'A matrícula só pode ter letras e números (sem acento), ponto, hífen ou sublinhado.');
+      if (!isValidName(name)) return fail(400, 'O nome só pode ter letras, sem números.');
+      const user = db.users.find((u) => u.username === old);
+      const entry = db.roster[old];
+      if (!user && !entry) return fail(404, 'Matrícula não encontrada.');
+      if (next !== old && (db.roster[next] || db.users.some((u) => u.username === next))) return fail(409, 'Essa matrícula já está em uso.');
+      if (entry) {
+        delete db.roster[old];
+        db.roster[next] = { ...entry, name };
+      }
+      if (user) {
+        // A pessoa passa a entrar com a matrícula nova; a senha continua a mesma.
+        user.username = next;
+        user.realName = name;
+        db.game = { ...db.game, players: db.game.players.map((p) => (p.userId === user.id ? { ...p, realName: name } : p)) };
+        s.version += 1; // o nome novo aparece no jogo de todo mundo
+      }
       saveDb(s);
       return { body: { ok: true } };
     }, true),

@@ -305,11 +305,7 @@ export default function Login() {
       });
     if (mode === "senha")
       run(async () => {
-        await api.signup(
-          matricula,
-          password,
-          rosterName ? undefined : realName,
-        );
+        await api.signup(matricula, password);
         setNotice(
           "Cadastro feito! Agora entre com sua matrícula e a senha que você criou.",
         );
@@ -338,10 +334,7 @@ export default function Login() {
     (mode === "matricula" ||
       (mode === "login" && !!password) ||
       (mode === "gestao" && !!password && !!realName.trim()) ||
-      (mode === "senha" &&
-        !!password &&
-        password === confirm &&
-        !!realName.trim()) ||
+      (mode === "senha" && !!password && password === confirm) ||
       (mode === "esqueci" &&
         !!password &&
         password === confirm &&
@@ -397,14 +390,15 @@ export default function Login() {
                 value={matricula}
                 onChange={(e) => setMatricula(e.target.value)}
                 autoComplete="username"
-                inputMode={mode === "gestao" ? "text" : "numeric"}
+                autoCapitalize="none"
+                autoCorrect="off"
                 placeholder={mode === "gestao" ? "ex.: gestao" : "ex.: 123456"}
                 autoFocus
               />
             </label>
           )}
 
-          {(mode === "gestao" || (mode === "senha" && !rosterName)) && (
+          {mode === "gestao" && (
             <label>
               Seu nome
               <input

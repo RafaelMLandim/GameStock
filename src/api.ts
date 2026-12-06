@@ -66,12 +66,14 @@ export const api = {
     request<{ token: string; user: User }>('POST', '/api/register', { username, realName, password }),
   /** Cadastro pela matrícula da planilha: não entra direto, volta para o login. */
   signupCheck: (matricula: string) => request<{ name: string }>('POST', '/api/signup/check', { matricula }),
-  signup: (matricula: string, password: string, realName?: string) =>
-    request<{ ok: boolean }>('POST', '/api/register', { username: matricula, password, realName }),
+  signup: (matricula: string, password: string) =>
+    request<{ ok: boolean }>('POST', '/api/register', { username: matricula, password }),
   resetPassword: (matricula: string, code: string, password: string) =>
     request<{ ok: boolean }>('POST', '/api/password-reset', { matricula, code, password }),
   accounts: () => request<{ accounts: Account[] }>('GET', '/api/accounts'),
   importRoster: (entries: { matricula: string; name: string }[]) => request<{ added: number; updated: number }>('POST', '/api/roster', { entries }),
+  editAccount: (matricula: string, changes: { matricula: string; name: string }) =>
+    request<{ ok: boolean }>('PUT', `/api/roster/${encodeURIComponent(matricula)}`, changes),
   removeRoster: (matricula: string) => request<{ ok: boolean }>('DELETE', `/api/roster/${encodeURIComponent(matricula)}`),
   resetCode: (userId: string) => request<{ code: string; expires: number }>('POST', `/api/accounts/${userId}/reset`),
   setRole: (userId: string, role: 'admin' | 'player') => request<{ ok: boolean }>('POST', `/api/accounts/${userId}/role`, { role }),

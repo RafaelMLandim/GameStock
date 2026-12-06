@@ -33,7 +33,7 @@ function PlayerForm({
 }) {
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const valid = draft.realName.trim() && draft.codename.trim();
+  const valid = draft.codename.trim();
 
   return (
     <form
@@ -42,7 +42,8 @@ function PlayerForm({
         e.preventDefault();
         if (!valid) return;
         setBusy(true);
-        await onSubmit({ ...draft, realName: draft.realName.trim(), codename: draft.codename.trim() });
+        // O nome real não vai junto: ele é o da conta e só a gestão define.
+        await onSubmit({ ...draft, realName: initial.realName, codename: draft.codename.trim() });
         setBusy(false);
       }}
     >
@@ -50,10 +51,10 @@ function PlayerForm({
       <div className="row">
         <label>
           Nome real
-          <input value={draft.realName} onChange={(e) => setDraft({ ...draft, realName: e.target.value })} placeholder="Ex.: Ana Souza" />
+          <input value={initial.realName} readOnly disabled title="O nome vem do cadastro da gestão e não pode ser alterado." />
         </label>
         <label>
-          Codinome no jogo
+          Codinome no jogo (seu apelido)
           <input value={draft.codename} onChange={(e) => setDraft({ ...draft, codename: e.target.value })} placeholder="Ex.: Ana Bala de Prata" />
         </label>
       </div>

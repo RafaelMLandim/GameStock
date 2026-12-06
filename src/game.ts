@@ -33,6 +33,15 @@ function fixOldIcon(m: Mission): Mission {
   return { ...m, icon: DEFAULT_MISSIONS.find((d) => d.id === m.id)?.icon ?? '⭐' };
 }
 
+/** Matrícula: letras e/ou números (e ponto, hífen ou sublinhado), até 30. */
+export const MATRICULA_OK = /^[a-z0-9._-]{1,30}$/;
+
+/** Nome de pessoa: só letras (com acento), espaço, apóstrofo, ponto e hífen; nada de números; ao menos 2 letras. */
+export function isValidName(name: string): boolean {
+  const n = name.trim();
+  return n.length <= 80 && /^[\p{L}\p{M}'’ .-]+$/u.test(n) && (n.match(/\p{L}/gu)?.length ?? 0) >= 2;
+}
+
 /** Dólares são sempre inteiros e nunca negativos. */
 export function whole(n: number): number {
   return Math.max(0, Math.round(Number(n) || 0));
