@@ -455,6 +455,36 @@ app.post(
   ),
 );
 
+// Exclui a conta de alguém: login, personagem, distintivos, pedidos, fotos e inscrições de aviso.
+// Ninguém exclui a própria conta e sempre fica pelo menos uma conta da gestão.
+app.delete(
+  '/api/accounts/:id',
+  writing(
+    signedIn((s, req, me) => {
+      const db = s.data;
+      const user = db.users.find((u) => u.id === req.params.id);
+      if (!user) return fail(404, 'Conta não encontrada.');
+      if (user.id === me.id) return fail(400, 'Você não pode excluir a sua própria conta.');
+      if (user.role === 'admin' && db.users.filter((u) => u.role === 'admin').length <= 1) return fail(400, 'Precisa ficar pelo menos uma conta da gestão.');
+      const playerIds = new Set(db.game.players.filter((p) => p.userId === user.id).map((p) => p.id));
+      db.users = db.users.filter((u) => u.id !== user.id);
+      delete db.roster[user.username];
+      delete db.push[user.id];
+      for (const [token, id] of Object.entries(db.sessions)) if (id === user.id) delete db.sessions[token];
+      for (const [id, meta] of Object.entries(db.photos)) if (meta.userId === user.id) delete db.photos[id];
+      db.game = {
+        ...db.game,
+        players: db.game.players.filter((p) => !playerIds.has(p.id)),
+        badges: db.game.badges.filter((b) => !playerIds.has(b.playerId)),
+        orders: db.game.orders.filter((o) => !playerIds.has(o.playerId)),
+      };
+      s.version += 1; // a pessoa some do ranking e da lista de todo mundo
+      saveDb(s);
+      return { body: { ok: true } };
+    }, true),
+  ),
+);
+
 /**
  * O que cada pessoa recebe do jogo. A gestão vê tudo; o jogador recebe só o próprio
  * personagem e os próprios distintivos, sem os dados dos colegas nem o Diário.
