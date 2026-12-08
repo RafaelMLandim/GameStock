@@ -177,6 +177,21 @@ export default function Accounts() {
                       {a.user.role === 'admin' ? '↩️ Tirar da gestão' : '⭐ Tornar gestor'}
                     </button>
                   )}
+                  {a.user && !me && (
+                    <button
+                      className="btn small danger"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            `Excluir a conta de ${a.name}? A pessoa perde o login, o personagem, os pontos e os distintivos. Isso não tem volta.`,
+                          )
+                        )
+                          act(() => api.deleteAccount(a.user!.id));
+                      }}
+                    >
+                      🗑️ Excluir
+                    </button>
+                  )}
                   {!a.user && (
                     <button
                       className="btn small danger"

@@ -76,6 +76,7 @@ export const api = {
     request<{ ok: boolean }>('PUT', `/api/roster/${encodeURIComponent(matricula)}`, changes),
   removeRoster: (matricula: string) => request<{ ok: boolean }>('DELETE', `/api/roster/${encodeURIComponent(matricula)}`),
   resetCode: (userId: string) => request<{ code: string; expires: number }>('POST', `/api/accounts/${userId}/reset`),
+  deleteAccount: (userId: string) => request<{ ok: boolean }>('DELETE', `/api/accounts/${userId}`),
   setRole: (userId: string, role: 'admin' | 'player') => request<{ ok: boolean }>('POST', `/api/accounts/${userId}/role`, { role }),
   login: (username: string, password: string) => request<{ token: string; user: User }>('POST', '/api/login', { username, password }),
   logout: () => request<{ ok: boolean }>('POST', '/api/logout'),
