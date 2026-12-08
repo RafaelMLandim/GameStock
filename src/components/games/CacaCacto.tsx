@@ -5,7 +5,7 @@ import { sfx } from '../../sound';
 
 /** Grade deitada no computador, em pé no celular (dedos precisam de alvos maiores). */
 const WIDE_GRID = { cols: 10, rows: 6, min: 16, max: 26 };
-const TALL_GRID = { cols: 6, rows: 9, min: 22, max: 30 };
+const TALL_GRID = { cols: 6, rows: 9, min: 26, max: 34 };
 const DECOYS = ['🦴', '💀', '🌾', '🐍', '🦂', '🍂', '🌿', '🍀', '🌱', '🐚', '🥾', '🐾'];
 const PENALTY = 2;
 
@@ -27,8 +27,9 @@ function scatter(count: number, grid: typeof WIDE_GRID): Thing[] {
     id: i,
     cactus: i < count,
     emoji: i < count ? '🌵' : DECOYS[i % DECOYS.length],
-    x: ((cell % cols) + random(0.2, 0.8)) * (100 / cols),
-    y: (Math.floor(cell / cols) + random(0.2, 0.8)) * (100 / rows),
+    // a margem nas bordas evita que um objeto fique cortado pela moldura do deserto
+    x: 7 + ((cell % cols) + random(0.2, 0.8)) * (86 / cols),
+    y: 5 + (Math.floor(cell / cols) + random(0.2, 0.8)) * (90 / rows),
     size: random(grid.min, grid.max),
     turn: random(-25, 25),
   }));

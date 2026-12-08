@@ -83,7 +83,7 @@ export const GAME_INFO: Record<GameKind, GameInfo> = {
   tiro: {
     icon: '🎯',
     label: 'Tiro ao Alvo',
-    rules: 'Garrafas aparecem na cerca por pouco tempo. Clique nelas e acerte a meta antes do tempo acabar.',
+    rules: 'Garrafas aparecem na cerca por pouco tempo. Toque nelas e acerte a meta antes do tempo acabar.',
     params: [
       { key: 'target', label: 'Acertos para vencer' },
       { key: 'seconds', label: 'Tempo (s)' },
@@ -92,7 +92,7 @@ export const GAME_INFO: Record<GameKind, GameInfo> = {
   duelo: {
     icon: '🔫',
     label: 'Duelo ao Meio-Dia',
-    rules: 'Espere o sino tocar e clique o mais rápido possível. Se clicar antes do sino, perde a rodada!',
+    rules: 'Espere o sino tocar e toque na tela o mais rápido possível. Se atirar antes do sino, perde a rodada!',
     params: [
       { key: 'rounds', label: 'Rodadas (melhor de)' },
       { key: 'banditMs', label: 'Reflexo do bandido (ms)', step: 10 },

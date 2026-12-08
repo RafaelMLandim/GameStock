@@ -1292,7 +1292,7 @@ hr {
 .forca-word {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px 16px;
   margin: 8px 0;
 }
 
@@ -1306,14 +1306,23 @@ hr {
   font-size: 1.4rem;
 }
 
-.forca-gap {
-  width: 18px;
+/* cada palavra fica inteira na mesma linha; a quebra só acontece entre palavras */
+.forca-chunk {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .keyboard {
-  display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  --cols: 9;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 5px;
+}
+
+.keyboard > .key {
+  flex: 0 0 calc((100% - (var(--cols) - 1) * 5px) / var(--cols));
 }
 
 .key {
@@ -1456,8 +1465,18 @@ hr {
 }
 
 .vf-buttons .btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding: 14px;
   font-size: 1.1rem;
+}
+
+.vf-emoji {
+  font-size: 1.4em;
+  line-height: 1;
 }
 
 .btn.vf-true {
@@ -1655,7 +1674,7 @@ hr {
 
 .desert-thing {
   position: absolute;
-  padding: 0;
+  padding: 8px;
   border: 0;
   background: none;
   line-height: 1;
@@ -1763,7 +1782,7 @@ hr {
   }
 
   .keyboard {
-    grid-template-columns: repeat(7, 1fr);
+    --cols: 7;
   }
 
   .duel-stage {
@@ -1952,9 +1971,9 @@ button {
   }
 
   .forca-letter {
-    width: 24px;
+    width: min(24px, calc((100vw - 40px) / var(--longest, 10) - 4px));
     height: 32px;
-    font-size: 1.15rem;
+    font-size: min(1.15rem, calc((100vw - 40px) / var(--longest, 10) * 0.7));
   }
 
   .tile {
@@ -3070,8 +3089,9 @@ button {
     flex: 1 1 0;
     width: 100%;
     max-width: none;
-    min-height: 110px;
-    margin: 0;
+    min-height: 96px;
+    max-height: 180px;
+    margin: auto 0;
   }
 
   .playing .forca .key {
@@ -3079,10 +3099,13 @@ button {
     font-size: 1.1rem;
   }
 
-  /* memória: as cartas dividem a altura toda */
+  /* memória: as cartas dividem a altura, sem passar de um tamanho confortável,
+     e a grade fica no meio com folga até a borda de baixo */
   .playing .memory-grid {
     flex: 1;
-    grid-auto-rows: 1fr;
+    grid-auto-rows: minmax(64px, 112px);
+    align-content: center;
+    padding-bottom: 8px;
   }
 
   .playing .memory-inner {
