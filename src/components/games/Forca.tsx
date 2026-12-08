@@ -37,6 +37,8 @@ export default function Forca({ game, onFinish }: GameProps<'forca'>) {
   const target = plain(clue.word);
   const letters = [...new Set(target.replace(/[^A-Z]/g, ''))];
   const errors = guessed.filter((l) => !target.includes(l)).length;
+  const words = clue.word.split(' ');
+  const longest = Math.max(...words.map((w) => [...w].length));
   const won = letters.every((l) => guessed.includes(l));
   const lost = errors >= MAX_ERRORS;
 
@@ -67,17 +69,21 @@ export default function Forca({ game, onFinish }: GameProps<'forca'>) {
       <Gallows errors={errors} />
       <div>
         <p className="game-hint">💡 Dica: {clue.hint}</p>
-        <div className="forca-word" aria-label="Palavra">
-          {[...clue.word].map((ch, i) => {
-            const p = plain(ch);
-            if (ch === ' ') return <span key={i} className="forca-gap" />;
-            const hidden = /[A-Z]/.test(p) && !guessed.includes(p);
-            return (
-              <span key={i} className="forca-letter">
-                {hidden ? '' : ch.toUpperCase()}
-              </span>
-            );
-          })}
+        {/* cada palavra num bloco que não quebra; letras encolhem se a palavra for longa */}
+        <div className="forca-word" aria-label="Palavra" style={{ ['--longest' as string]: longest }}>
+          {words.map((w, wi) => (
+            <span key={wi} className="forca-chunk">
+              {[...w].map((ch, i) => {
+                const p = plain(ch);
+                const hidden = /[A-Z]/.test(p) && !guessed.includes(p);
+                return (
+                  <span key={i} className="forca-letter">
+                    {hidden ? '' : ch.toUpperCase()}
+                  </span>
+                );
+              })}
+            </span>
+          ))}
         </div>
         <p className="muted">
           Erros: {errors} de {MAX_ERRORS}

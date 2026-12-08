@@ -21,10 +21,12 @@ function Statement({ text, correct, seconds, onAnswer }: { text: string; correct
       <h3 className="quiz-question">“{text}”</h3>
       <div className="vf-buttons">
         <button className={`btn vf-true${mark(true)}`} disabled={done} onClick={() => answer(true)}>
-          ✅ Verdadeiro
+          <span className="vf-emoji">✅</span>
+          <span>Verdadeiro</span>
         </button>
         <button className={`btn vf-false${mark(false)}`} disabled={done} onClick={() => answer(false)}>
-          ❌ Falso
+          <span className="vf-emoji">❌</span>
+          <span>Falso</span>
         </button>
       </div>
     </div>

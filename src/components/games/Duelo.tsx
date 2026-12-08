@@ -213,7 +213,7 @@ export default function Duelo({ game, onFinish }: GameProps<'duelo'>) {
           <AvatarFigure look={myPlayer?.look ?? HERO} size={90} pose={shooter === 'hero' ? 'shoot' : undefined} />
         </div>
         <div className="duel-center">
-          {phase === 'ready' && <span>Clique em “Pronto” e espere o sino…</span>}
+          {phase === 'ready' && <span>Toque em “Pronto” e espere o sino…</span>}
           {phase === 'wait' && <span className="duel-wait">✋ Mão no coldre…</span>}
           {phase === 'fire' && <span className="duel-fire">🔔 FOGO! CLIQUE!</span>}
           {phase === 'round' && <span>{roundMessage(message)}</span>}
