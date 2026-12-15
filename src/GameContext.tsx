@@ -4,7 +4,7 @@ import { initialState } from './data';
 import type { Action } from './game';
 import type { GameState, Player, User } from './types';
 
-const POLL_MS = 4000;
+const POLL_MS = 15000;
 
 interface GameContextValue {
   state: GameState;
