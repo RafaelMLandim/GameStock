@@ -111,7 +111,7 @@ function PushInvite({ playerId }: { playerId: string }) {
         <h2>Fique de olho nas missões, parceiro!</h2>
         {status === 'desligado' ? (
           <>
-            <p>Ligue as notificações para saber na hora quando a gestão liberar uma missão nova, mesmo com o app fechado.</p>
+            <p>Ligue as notificações para saber na hora quando a gestão liberar uma missão nova ou responder um distintivo, mesmo com o app fechado.</p>
             <div className="push-invite-actions">
               <button className="btn primary" disabled={busy} onClick={turnOn}>
                 🔔 Ligar notificações

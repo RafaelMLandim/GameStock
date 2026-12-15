@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BADGE_TYPES, initialState } from '../src/data.js';
+import { BADGE_POINTS, BADGE_TYPES, initialState } from '../src/data.js';
 import { isValidName, MATRICULA_OK, normalizeState, noticeMissions, reducer, uid, type Action } from '../src/game.js';
 import webpush from 'web-push';
 import type { GameState, Role, User } from '../src/types';
@@ -534,7 +534,13 @@ app.post(
       }
       // Liberação que criou um aviso novo no sininho: também vai como push para os celulares.
       const notice = next.notices[0];
-      const pushes = allowed.type === 'SET_RELEASED' && notice && notice !== s.data.game.notices[0] ? releasePushes(s, next, req) : undefined;
+      // Distintivo aprovado ou recusado (ou dado direto pela gestão): avisa o dono no celular.
+      const pushes =
+        allowed.type === 'SET_RELEASED' && notice && notice !== s.data.game.notices[0]
+          ? releasePushes(s, next, req)
+          : allowed.type === 'REVIEW_BADGE' || allowed.type === 'GIVE_BADGE'
+            ? badgePushes(s, s.data.game, next, allowed.type === 'REVIEW_BADGE' ? allowed.badgeId : allowed.badge.id, req)
+            : undefined;
       if (next !== s.data.game) {
         s.data.game = next;
         s.version += 1;
@@ -571,13 +577,41 @@ function pushSubject(req: Request): string {
 /** Monta o envio do aviso mais novo para quem ainda vai jogar alguma das missões liberadas. */
 function releasePushes(s: Ctx, game: GameState, req: Request): (() => Promise<void>) | undefined {
   const notice = game.notices[0];
-  const targets = game.players
-    .filter((p) => p.userId && noticeMissions(game, p, notice).length > 0)
-    .flatMap((p) => s.data.push[p.userId!] ?? []);
+  const userIds = game.players.filter((p) => p.userId && noticeMissions(game, p, notice).length > 0).map((p) => p.userId!);
+  return pushSender(s, userIds, { title: `${notice.icon} ${notice.title}`, body: notice.text, tag: notice.id, url: '/#mapa' }, req);
+}
+
+/** Monta o aviso para o dono do distintivo que a gestão acabou de aprovar, recusar ou entregar. */
+function badgePushes(s: Ctx, before: GameState, game: GameState, badgeId: string, req: Request): (() => Promise<void>) | undefined {
+  const badge = game.badges.find((b) => b.id === badgeId);
+  const old = before.badges.find((b) => b.id === badgeId);
+  if (!badge || badge.status === 'pendente' || old?.status === badge.status) return undefined;
+  const userId = game.players.find((p) => p.id === badge.playerId)?.userId;
+  const type = BADGE_TYPES.find((t) => t.id === badge.typeId);
+  if (!userId || !type) return undefined;
+  const approved = badge.status === 'aprovado';
+  const prize = approved && badge.dollars ? ` e $${badge.dollars}` : '';
+  const title = approved ? `🎖️ Você ganhou o distintivo ${type.icon} ${type.name}!` : `Distintivo ${type.icon} ${type.name} não aprovado`;
+  const body = approved
+    ? `+${BADGE_POINTS} pontos${prize}.${badge.note ? ` “${badge.note}”` : ''}`
+    : badge.note
+      ? `A gestão disse: “${badge.note}”. Você pode pedir de novo.`
+      : 'A gestão não aprovou desta vez. Você pode pedir de novo.';
+  return pushSender(s, [userId], { title, body, tag: `badge-${badge.id}`, url: '/#distintivos' }, req);
+}
+
+/** Envia o push para todos os celulares inscritos dessas contas e limpa as inscrições vencidas. */
+function pushSender(
+  s: Ctx,
+  userIds: string[],
+  message: { title: string; body: string; tag: string; url: string },
+  req: Request,
+): (() => Promise<void>) | undefined {
+  const targets = userIds.flatMap((id) => s.data.push[id] ?? []);
   if (!targets.length) return undefined;
   const keys = vapidKeys(s);
   const options = { vapidDetails: { subject: pushSubject(req), ...keys }, TTL: 24 * 60 * 60 };
-  const payload = JSON.stringify({ title: `${notice.icon} ${notice.title}`, body: notice.text, tag: notice.id, url: '/#mapa' });
+  const payload = JSON.stringify(message);
   return async () => {
     const dead: string[] = [];
     let sent = 0;
@@ -590,7 +624,7 @@ function releasePushes(s: Ctx, game: GameState, req: Request): (() => Promise<vo
         }),
       ),
     );
-    console.log(`Push "${notice.title}": ${sent} enviado(s), ${dead.length} inscrição(ões) vencida(s) removida(s).`);
+    console.log(`Push "${message.title}": ${sent} enviado(s), ${dead.length} inscrição(ões) vencida(s) removida(s).`);
     if (dead.length)
       await store.write((s2) => {
         for (const id of Object.keys(s2.data.push)) s2.data.push[id] = s2.data.push[id].filter((x) => !dead.includes(x.endpoint));
